@@ -150,10 +150,17 @@ const WORK_FLOWS = [
     id: 'flujo_informes',
     label: 'Ejecutar Flujo Informes',
     // producto_procesado_csv va primero porque los demas dependen de sus
-    // datos actualizados. Entre los tres restantes el orden no importa
-    // (no dependen entre si); se ejecutan uno a la vez igual que cualquier
-    // otro flujo.
-    steps: ['producto_procesado_csv', 'dirigidas_analyzer', 'aportes_grados_pipeline', 'aportes_ponderados_problemas'],
+    // datos actualizados. Luego load_tabla_nacional (loader de ld_nacional)
+    // recarga la tabla nacional antes de los informes. Entre los tres
+    // restantes el orden no importa (no dependen entre si); se ejecutan uno
+    // a la vez igual que cualquier otro flujo.
+    steps: [
+      'producto_procesado_csv',
+      'load_tabla_nacional',
+      'dirigidas_analyzer',
+      'aportes_grados_pipeline',
+      'aportes_ponderados_problemas',
+    ],
   },
   {
     id: 'flujo_siembras',
@@ -169,8 +176,13 @@ const WORK_FLOWS = [
 
 const activeFlow = ref(null)
 
+// Nombres para pasos de flujo que no aparecen en /api/etl/jobs (p. ej. loaders).
+const FLOW_STEP_LABELS = {
+  load_tabla_nacional: 'Load Tabla Nacional',
+}
+
 function jobLabel(jobId) {
-  return jobs.value.find((j) => j.job_id === jobId)?.name || jobId
+  return jobs.value.find((j) => j.job_id === jobId)?.name || FLOW_STEP_LABELS[jobId] || jobId
 }
 
 // ── Accesos directos a jobs individuales ────────────────────────────────────
