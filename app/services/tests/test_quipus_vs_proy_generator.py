@@ -166,6 +166,7 @@ class QuipusExportTests(unittest.TestCase):
             "cosecha": "2025",
             "variedad": variedad,
             "sem_prod": 2601,
+            "edad": 20,
             "cantidad": 100,
             "tipo": "proyección",
             "fuente": "quipus",
@@ -182,6 +183,7 @@ class QuipusExportTests(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual(out.iloc[0]["codigo"], "12")
         self.assertEqual(out.iloc[0]["variedad"], "SUPER KING")
+        self.assertEqual(out.iloc[0]["edad"], 20)
         self.assertNotIn("variedad_nombre", out.columns)
 
     def test_build_quipus_export_descarta_variedades_sin_codigo(self) -> None:

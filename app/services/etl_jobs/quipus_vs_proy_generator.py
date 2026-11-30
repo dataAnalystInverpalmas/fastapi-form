@@ -624,7 +624,7 @@ def _build_quipus_projection(
     )
 
     df_quipus_proyeccion = df_quipus_proyeccion[
-        ["finca", "flor", "bloque", "cosecha", "variedad", "sem_prod", "cantidad", "tipo", "fuente", "nfiesta"]
+        ["finca", "flor", "bloque", "cosecha", "variedad", "sem_prod", "edad", "cantidad", "tipo", "fuente", "nfiesta"]
     ].copy()
 
     df_quipus_proyeccion["sem_prod"] = _to_int(df_quipus_proyeccion["sem_prod"])
@@ -924,7 +924,7 @@ def _build_quipus_export(
     df_export["variedad"] = df_export["variedad_nombre"]
     df_export = df_export.drop(columns=["variedad_nombre", "nombre"])
     return df_export[
-        ["finca", "flor", "bloque", "cosecha", "variedad", "codigo", "sem_prod", "cantidad", "tipo", "fuente", "nfiesta"]
+        ["finca", "flor", "bloque", "cosecha", "variedad", "codigo", "sem_prod", "edad", "cantidad", "tipo", "fuente", "nfiesta"]
     ].copy()
 
 
