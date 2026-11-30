@@ -7,7 +7,9 @@ from app.services.etl_jobs.desviacion_produccion_generator import (
     _classify_estado,
     _current_snapshot_date,
     _equivalent_age,
+    _mark_sembrado,
 )
+from app.services.etl.helpers import normalize_finca_series as _normalize_finca
 
 
 def _referencia(finca: str, nvariedad: str, ciclo: int, edades: list[int], fm_suave: list[float]) -> pd.DataFrame:
@@ -110,6 +112,60 @@ class DesviacionProduccionTests(unittest.TestCase):
         self.assertEqual(resultado.iloc[0]["estado"], "Sin referencia")
         self.assertTrue(pd.isna(resultado.iloc[0]["semanas_adelanto_atraso"]))
 
+
+    def test_normalize_finca_pads_numeric_finca_from_excel(self) -> None:
+        serie = pd.Series([1, 2, "001", "1.0"])
+        self.assertEqual(_normalize_finca(serie).tolist(), ["001", "002", "001", "001"])
+
+    def test_build_desviacion_matches_reference_when_detail_finca_is_numeric(self) -> None:
+        # bd_pipeline.xlsx trae finca=1 (int); la referencia usa "001".
+        df_ref = _referencia("001", "MOON", 1, [18, 19, 20, 21], [0.0, 1.0, 2.0, 3.0])
+        df_detail = pd.DataFrame(
+            {
+                "finca": _normalize_finca(pd.Series([1, 1])),
+                "bloque": [19, 19],
+                "nvariedad": ["MOON", "MOON"],
+                "cosecha": ["EN2605", "EN2605"],
+                "ciclo": [1, 1],
+                "edad": [20, 21],
+                "f_m": [1.0, 1.0],
+            }
+        )
+
+        fila = _build_desviacion(df_detail, df_ref, umbral=1.0).iloc[0]
+
+        self.assertNotEqual(fila["estado"], "Sin referencia")
+        self.assertEqual(fila["f_m_acumulado_real"], 2.0)
+        self.assertEqual(fila["f_m_acumulado_esperado"], 6.0)
+        self.assertAlmostEqual(fila["edad_equivalente_curva"], 19.5)
+        self.assertAlmostEqual(fila["semanas_adelanto_atraso"], 1.5)
+        self.assertEqual(fila["estado"], "Atrasada")
+
+    def test_mark_sembrado_matches_plane_lots(self) -> None:
+        resultado = pd.DataFrame(
+            {
+                "finca": ["001", "001", "002"],
+                "bloque": [19, 19, 5],
+                "nvariedad": ["MOON", "MOON", "OTRA"],
+                "cosecha": ["AGO24", "MAY24", "AGO24"],
+                "ciclo": [2, 2, 1],
+            }
+        )
+        # plane trae finca por nombre y variedad/temporada con otro formato.
+        sembrados = pd.DataFrame(
+            {
+                "finca": ["INVERPALMAS"],
+                "bloque": ["19"],
+                "nvariedad": [" moon "],
+                "cosecha": ["ago24"],
+            }
+        )
+        from app.services.etl_jobs.desviacion_produccion_generator import _normalize_sembrado_keys
+
+        marcado = _mark_sembrado(resultado, _normalize_sembrado_keys(sembrados))
+
+        self.assertEqual(marcado["sembrado"].tolist(), [True, False, False])
+        self.assertEqual(marcado["nvariedad"].tolist(), ["MOON", "MOON", "OTRA"])
 
     def test_current_snapshot_date_is_always_a_monday(self) -> None:
         self.assertEqual(_current_snapshot_date().weekday(), 0)

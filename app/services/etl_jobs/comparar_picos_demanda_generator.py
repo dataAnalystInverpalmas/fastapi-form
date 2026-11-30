@@ -204,8 +204,8 @@ def _load_proyecciones_picos() -> pd.DataFrame:
 def _load_quipus_picos(df_dates: pd.DataFrame, df_vari: pd.DataFrame) -> pd.DataFrame:
     """
     Lee quipus.csv (output del job 'quipus_vs_proy').
-    Como ese CSV no incluye 'edad' ni 'color', los complementa desde df_vari y
-    asigna pico=0 (sin información de edad).
+    Trae 'edad' (desde el archivo semanal de Tika/Khipus) y con ella se calcula
+    pico; 'color' no viene en el CSV y se complementa desde df_vari.
     """
     path = Path(normalize_path(settings.QUIPUS_OUTPUT_PATH))
     if not path.exists():
@@ -228,7 +228,7 @@ def _load_quipus_picos(df_dates: pd.DataFrame, df_vari: pd.DataFrame) -> pd.Data
     df["tallos"] = pd.to_numeric(df["tallos"], errors="coerce").fillna(0)
     df["matas"] = 0
 
-    # edad: no presente en el CSV actual; pico queda en 0
+    # edad: quipus.csv la trae; si es un CSV viejo sin la columna, pico queda en 0
     if "edad" not in df.columns:
         df["edad"] = np.nan
     else:

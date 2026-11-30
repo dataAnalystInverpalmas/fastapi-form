@@ -312,7 +312,8 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
             description=(
                 "Compara el f_m acumulado real de cada bloque/cosecha activo contra su curva de referencia "
                 "historica (finca/nvariedad/ciclo) generada por production_pipeline_curvas, y estima si va "
-                "adelantada o atrasada en semanas equivalentes de curva. Exporta CSV y tabla MySQL desviacion_produccion."
+                "adelantada o atrasada en semanas equivalentes de curva. La columna sembrado indica si el lote "
+                "sigue en el plano de cultivo actual (tabla plane). Exporta CSV y tabla MySQL desviacion_produccion."
             ),
             allows_parallel=True,
             timeout_seconds=1200,

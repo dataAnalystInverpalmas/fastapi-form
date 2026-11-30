@@ -8,7 +8,8 @@ import pandas as pd
 
 from app.core.settings import settings
 from app.services.utils.dbf_reader import normalize_path
-from app.services.etl.helpers import dataframe_to_sql, save_snapshot
+from app.core.db import db_connection
+from app.services.etl.helpers import dataframe_to_sql, normalize_finca_series, save_snapshot
 from app.services.etl_jobs.production_pipeline_generator import (
     FIRST_CYCLE_MAX_AGE,
     MAX_PRODUCTION_AGE,
@@ -16,6 +17,7 @@ from app.services.etl_jobs.production_pipeline_generator import (
 )
 
 DETAIL_GROUP_COLUMNS = ["finca", "bloque", "nvariedad", "cosecha", "ciclo"]
+SEMBRADO_KEYS = ["finca", "bloque", "nvariedad", "cosecha"]
 CYCLE_END_AGE = {1: FIRST_CYCLE_MAX_AGE, 2: MAX_PRODUCTION_AGE}
 HISTORICO_TABLE = "desviacion_produccion_historico"
 
@@ -35,7 +37,8 @@ def _load_detail_curves() -> pd.DataFrame:
     if missing:
         raise RuntimeError(f"El detalle de curvas no tiene las columnas esperadas: {sorted(missing)}")
 
-    df["finca"] = df["finca"].astype(str)
+    # bd_pipeline.xlsx guarda finca como numero (1); la referencia usa "001".
+    df["finca"] = normalize_finca_series(df["finca"])
     df["nvariedad"] = df["nvariedad"].astype(str)
     df["cosecha"] = df["cosecha"].astype(str)
     df["ciclo"] = pd.to_numeric(df["ciclo"], errors="coerce")
@@ -54,6 +57,7 @@ def _load_reference_curves() -> pd.DataFrame:
         )
 
     df = pd.read_csv(filtered_path, converters={"finca": str, "nvariedad": str})
+    df["finca"] = normalize_finca_series(df["finca"])
     df["ciclo"] = pd.to_numeric(df["ciclo"], errors="coerce")
     df["edad"] = pd.to_numeric(df["edad"], errors="coerce")
     df["fm_suave"] = pd.to_numeric(df["fm_suave"], errors="coerce").clip(lower=0)
@@ -153,6 +157,35 @@ def _build_desviacion(df_detail: pd.DataFrame, df_ref: pd.DataFrame, umbral: flo
     return resultado.sort_values(["finca", "nvariedad", "bloque", "cosecha", "ciclo"]).reset_index(drop=True)
 
 
+def _load_sembrados() -> pd.DataFrame:
+    """Lotes (finca/bloque/variedad/cosecha) que hoy estan en el plano de cultivo `plane`."""
+    with db_connection() as connection:
+        cursor = connection.cursor()
+        cursor.execute("SELECT DISTINCT finca, bloque, variedad, temporada FROM plane")
+        filas = cursor.fetchall()
+        cursor.close()
+    df = pd.DataFrame(filas, columns=SEMBRADO_KEYS)
+    return _normalize_sembrado_keys(df).drop_duplicates()
+
+
+def _normalize_sembrado_keys(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df["finca"] = normalize_finca_series(df["finca"])
+    df["bloque"] = pd.to_numeric(df["bloque"], errors="coerce").astype("Int64")
+    df["nvariedad"] = df["nvariedad"].astype(str).str.strip().str.upper()
+    df["cosecha"] = df["cosecha"].astype(str).str.strip().str.upper()
+    return df
+
+
+def _mark_sembrado(resultado: pd.DataFrame, sembrados: pd.DataFrame) -> pd.DataFrame:
+    """Agrega `sembrado`=True si el lote sigue en el plano de cultivo actual."""
+    claves = _normalize_sembrado_keys(resultado[SEMBRADO_KEYS])
+    marcados = claves.merge(sembrados[SEMBRADO_KEYS].assign(_sembrado=True), on=SEMBRADO_KEYS, how="left")
+    salida = resultado.copy()
+    salida["sembrado"] = marcados["_sembrado"].fillna(False).astype(bool).to_numpy()
+    return salida
+
+
 def _current_snapshot_date() -> date:
     """Lunes de la semana en curso: alinea el snapshot con la cadencia semanal de f_m."""
     today = date.today()
@@ -168,6 +201,7 @@ def generate_desviacion_produccion(params: dict | None = None) -> str:
     resultado = _build_desviacion(df_detail, df_ref, umbral)
     if resultado.empty:
         raise RuntimeError("No se generaron filas de desviacion de produccion.")
+    resultado = _mark_sembrado(resultado, _load_sembrados())
 
     output_path = Path(normalize_path(settings.DESVIACION_PRODUCCION_OUTPUT_PATH))
     output_path.parent.mkdir(parents=True, exist_ok=True)
