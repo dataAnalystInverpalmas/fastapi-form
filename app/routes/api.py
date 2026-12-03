@@ -7,6 +7,8 @@ from fastapi import APIRouter
 from fastapi import HTTPException
 
 from app.services.utils.dbf_reader import read_dbf_file
+from app.services.queries import dbf_explorer
+from fastapi.responses import Response
 from app.services.etl.params import normalize_job_params, resolve_params_for_run
 from app.services.etl.helpers import fresh_week_range
 from app.services.etl.repository import (
@@ -92,6 +94,43 @@ def api_consultar_dbf(ruta: str, limit: Optional[int] = 100):
     if error:
         raise HTTPException(status_code=400, detail=error)
     return data
+
+
+class ExplorarRequest(BaseModel):
+    ruta: str
+    mode: str = "builder"  # builder | sql
+    spec: dict[str, Any] | None = None
+    sql: str | None = None
+    limit: int | None = dbf_explorer.DEFAULT_LIMIT
+
+
+@router.get("/explorar/schema")
+def api_explorar_schema(ruta: str):
+    try:
+        return dbf_explorer.get_schema(ruta)
+    except dbf_explorer.ExplorerError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/explorar/consulta")
+def api_explorar_consulta(body: ExplorarRequest):
+    try:
+        return dbf_explorer.execute(body.model_dump())
+    except dbf_explorer.ExplorerError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/explorar/exportar")
+def api_explorar_exportar(body: ExplorarRequest):
+    try:
+        content, filename = dbf_explorer.export_excel(body.model_dump())
+    except dbf_explorer.ExplorerError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/etl/kpis")
