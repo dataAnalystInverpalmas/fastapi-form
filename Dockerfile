@@ -42,7 +42,7 @@ COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 # que la app pueda escribir en los shares de salida.
 # chmod: los .sh se commitean desde Windows sin bit de ejecucion; compilando
 # desde un clon en Linux el entrypoint fallaba con "Permission denied".
-RUN mkdir -p /app/logs /mnt/smb/produc /mnt/smb/Usuarios /mnt/smb/newfact \
+RUN mkdir -p /app/logs /mnt/smb/produc /mnt/smb/Usuarios /mnt/smb/newfact /mnt/smb/compras \
     && chmod +x /app/scripts/*.sh \
     && chown -R appuser:appuser /app /mnt/smb
 

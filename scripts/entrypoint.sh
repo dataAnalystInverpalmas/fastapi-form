@@ -19,7 +19,7 @@ log() {
 # local usando esa lista, asi que un share que no se monte aqui hace fallar
 # a los jobs que lo leen (antes solo se montaba "produc" y las rutas de
 # Usuarios/newfact fallaban en silencio).
-SMB_SHARES="${SMB_SHARES:-produc,Usuarios,newfact}"
+SMB_SHARES="${SMB_SHARES:-produc,Usuarios,newfact,compras}"
 
 # Un share por linea. SMB_SHARES la comparten este script y settings.py, y
 # pydantic lee las listas del .env en JSON (["produc","Usuarios"]), asi que

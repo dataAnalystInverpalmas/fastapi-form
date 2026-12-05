@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     # pydantic exige JSON para los campos lista, y ese JSON es incomodo en
     # bash; con texto plano las dos partes leen el mismo valor.
     # Usar pathing.get_configured_shares() para obtenerlo ya separado.
-    SMB_SHARES: str = "produc,Usuarios,newfact"
+    SMB_SHARES: str = "produc,Usuarios,newfact,compras"
     # Share principal: es el que se reporta en /health y el unico con punto de
     # montaje configurable aparte (SMB_MOUNT_PATH); el resto va a
     # SMB_MOUNT_ROOT/<share>.
@@ -404,6 +404,15 @@ class Settings(BaseSettings):
     # presupuesto exportable = presupuesto de produccion * factor por flor
     BALANCE_MASAS_PTO_EXPORTABLE_FACTORES: dict[str, float] = {"CLA": 0.92, "CM0": 0.95}
     BALANCE_MASAS_PTO_EXPORTABLE_FACTOR_DEFAULT: float = 0.90
+
+    # Insumos de Compras (GET /compras/insumos[.tsv]) para la macro
+    # RecuperarDatosInsumos del Programa de Fumigacion. Carpetas donde buscar
+    # invmaest/blancob/quimicos.dbf, separadas por ";", en orden: se usa la
+    # primera que tenga los tres. svrinverpalmas es alias de SMB_SERVER, asi
+    # que en Docker resuelve al share "compras" (debe estar en SMB_SHARES).
+    COMPRAS_DBF_DIRS: str = r"\\svrinverpalmas\compras\general"
+    # Vacio: se usa el codepage que declara cada DBF. Ej.: cp1252, cp850.
+    COMPRAS_DBF_ENCODING: str = ""
 
     # Ejecucion ETL
     ETL_MAX_WORKERS: int = 3

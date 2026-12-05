@@ -48,6 +48,7 @@ def _group_for_setting(key: str) -> str:
         "CORTES_": "Cortes lonas",
         "INFORMES_": "Informes jefes de area",
         "QUALITIES_": "Calidades",
+        "COMPRAS_": "Compras",
         "ALL_FARMS_CODE": "General",
     }
     for prefix, group in prefixes.items():

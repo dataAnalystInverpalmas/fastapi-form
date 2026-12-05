@@ -45,7 +45,7 @@ services:
       APP_ENV: docker
       TZ: America/Bogota
       SMB_SERVER: ${SMB_SERVER:-172.10.18.2}
-      SMB_SHARES: ${SMB_SHARES:-produc,Usuarios,newfact}
+      SMB_SHARES: ${SMB_SHARES:-produc,Usuarios,newfact,compras}
       SMB_SHARE: ${SMB_SHARE:-produc}
       SMB_MOUNT_ROOT: /mnt/smb
       SMB_MOUNT_PATH: /mnt/smb/produc

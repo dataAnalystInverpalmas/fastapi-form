@@ -46,7 +46,7 @@ No lint/typecheck script is configured in `frontend/package.json`.
 docker compose up --build
 ```
 
-Builds the frontend, starts MySQL, and serves FastAPI at `http://localhost:8000`. `scripts/entrypoint.sh` mounts **every** CIFS/SMB share listed in `SMB_SHARES` (`produc`, `Usuarios`, `newfact`) on container start — one mount per share at `SMB_MOUNT_ROOT/<share>` — and `/health` reports each one separately. A share that fails to mount does not stop the app; the jobs that read it fail instead, so check `/health` first when a job can't find a file. The database is different: before starting uvicorn, `entrypoint.sh` waits (no limit by default, `DB_WAIT_SECONDS` caps it) until `DB_HOST:DB_PORT` accepts TCP. If the DB is down at boot, startup fails in the uvicorn workers while the master process stays alive, so Docker sees the container as "Up" and never restarts it. That happened after a power outage when the MariaDB server came back later than svrpalmas.
+Builds the frontend, starts MySQL, and serves FastAPI at `http://localhost:8000`. `scripts/entrypoint.sh` mounts **every** CIFS/SMB share listed in `SMB_SHARES` (`produc`, `Usuarios`, `newfact`, `compras`) on container start — one mount per share at `SMB_MOUNT_ROOT/<share>` — and `/health` reports each one separately. A share that fails to mount does not stop the app; the jobs that read it fail instead, so check `/health` first when a job can't find a file. The database is different: before starting uvicorn, `entrypoint.sh` waits (no limit by default, `DB_WAIT_SECONDS` caps it) until `DB_HOST:DB_PORT` accepts TCP. If the DB is down at boot, startup fails in the uvicorn workers while the master process stays alive, so Docker sees the container as "Up" and never restarts it. That happened after a power outage when the MariaDB server came back later than svrpalmas.
 
 The container starts as **root** on purpose: mounting CIFS needs `CAP_SYS_ADMIN` (granted by `cap_add` in `docker-compose.yml`) and an unprivileged user cannot mount. After mounting, `entrypoint.sh` drops to `appuser` via `setpriv` to run uvicorn, so the app itself stays unprivileged. Don't add `USER appuser` back to the Dockerfile — it silently breaks every mount.
 
@@ -88,7 +88,7 @@ Paths in `settings.py` are UNC paths to the file server **by IP** (`\\172.10.18.
 
 The share segment is what makes this work, so it is never dropped:
 
-- `settings.SMB_SHARES` lists every mounted share (`produc`, `Usuarios`, `newfact`) and is the same list `entrypoint.sh` mounts. **A job that reads a new share needs it added there and in `SMB_SHARES` for docker-compose/`.env`.**
+- `settings.SMB_SHARES` lists every mounted share (`produc`, `Usuarios`, `newfact`, `compras`) and is the same list `entrypoint.sh` mounts. **A job that reads a new share needs it added there and in `SMB_SHARES` for docker-compose/`.env`.**
 - Share names match case-insensitively (settings mixes `Usuarios` and `usuarios`) and resolve to the configured spelling, which is how the mount directory is named.
 - `SMB_SERVER` must be the same host the paths use (the IP). `SMB_SERVER_ALIASES` covers the old NetBIOS name (`svrinverpalmas`) in case an operator types it in `/config`.
 - The primary share (`SMB_SHARE`) is the only one with its own configurable mount point (`SMB_MOUNT_PATH`); the rest land in `SMB_MOUNT_ROOT/<share>`.

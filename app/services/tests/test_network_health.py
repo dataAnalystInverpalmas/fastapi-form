@@ -58,19 +58,19 @@ class IsMountedTests(unittest.TestCase):
 class CheckAllSharesTests(unittest.TestCase):
     def test_all_shares_mounted(self) -> None:
         exists_patch, run_patch = fake_filesystem(
-            {"/mnt/smb/produc", "/mnt/smb/Usuarios", "/mnt/smb/newfact"}
+            {"/mnt/smb/produc", "/mnt/smb/Usuarios", "/mnt/smb/newfact", "/mnt/smb/compras"}
         )
         with docker_runtime(), exists_patch, run_patch:
             todos_ok, detalle = check_all_shares()
 
         self.assertTrue(todos_ok)
-        self.assertEqual([item["share"] for item in detalle], ["produc", "Usuarios", "newfact"])
+        self.assertEqual([item["share"] for item in detalle], ["produc", "Usuarios", "newfact", "compras"])
         self.assertTrue(all(item["ok"] for item in detalle))
 
     def test_identifies_which_share_is_missing(self) -> None:
         # Este es el caso que antes pasaba desapercibido: produc montado y
         # Usuarios (41 de las rutas de settings) sin montar.
-        exists_patch, run_patch = fake_filesystem({"/mnt/smb/produc", "/mnt/smb/newfact"})
+        exists_patch, run_patch = fake_filesystem({"/mnt/smb/produc", "/mnt/smb/newfact", "/mnt/smb/compras"})
         with docker_runtime(), exists_patch, run_patch:
             todos_ok, detalle = check_all_shares()
 
@@ -88,7 +88,7 @@ class CheckAllSharesTests(unittest.TestCase):
             todos_ok, detalle = check_all_shares()
 
         self.assertTrue(todos_ok)
-        self.assertEqual([item["share"] for item in detalle], ["produc", "Usuarios", "newfact"])
+        self.assertEqual([item["share"] for item in detalle], ["produc", "Usuarios", "newfact", "compras"])
         for item in detalle:
             ruta = str(item["path"])
             # Ruta UNC al servidor, no un punto de montaje de Linux.

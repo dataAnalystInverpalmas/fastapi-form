@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 
 from app.core.settings import settings
 from app.routes.api import router as api_router
+from app.routes.compras import router as compras_router
 from app.routes.config import router as config_router
 from app.routes.data_science import router as data_science_router
 from app.services.etl.runner import bootstrap_jobs, start_job
@@ -171,6 +172,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router)
     app.include_router(config_router)
     app.include_router(data_science_router)
+    app.include_router(compras_router)
 
     # SPA catch-all: sirve index.html del build de Vite para cualquier ruta
     # que no haya sido resuelta por los routers/mounts anteriores (Vue Router

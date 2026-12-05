@@ -38,7 +38,7 @@ services:
       SMB_SERVER: ${SMB_SERVER:-172.10.18.2}
       # Todos los shares que usa la app; entrypoint.sh monta cada uno en
       # SMB_MOUNT_ROOT/<share>. Debe coincidir con settings.SMB_SHARES.
-      SMB_SHARES: ${SMB_SHARES:-produc,Usuarios,newfact}
+      SMB_SHARES: ${SMB_SHARES:-produc,Usuarios,newfact,compras}
       SMB_SHARE: ${SMB_SHARE:-produc}
       SMB_MOUNT_ROOT: ${SMB_MOUNT_ROOT:-/mnt/smb}
       SMB_MOUNT_PATH: ${SMB_MOUNT_PATH:-/mnt/smb/produc}

@@ -67,7 +67,7 @@ done
 docker compose "${perfil[@]}" ps
 if [[ $ok -eq 1 ]]; then
   printf '\nListo: http://localhost:%s/app/\n' "$puerto"
-  echo 'Revisa en el /health de arriba que cada share (produc, Usuarios, newfact) aparezca montado.'
+  echo 'Revisa en el /health de arriba que cada share (produc, Usuarios, newfact, compras) aparezca montado.'
   echo 'Para entrar desde otros equipos, corre una vez windows\configurar-windows.ps1 en Windows.'
 else
   echo

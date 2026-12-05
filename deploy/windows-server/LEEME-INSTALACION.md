@@ -46,7 +46,7 @@ Si `usermod` agregó el grupo, cierra y vuelve a abrir la terminal de Ubuntu.
 bash instalar.sh
 ```
 
-Al final debe mostrar el `/health` con `produc`, `Usuarios` y `newfact` montados, y la URL `http://localhost:8000/app/`.
+Al final debe mostrar el `/health` con `produc`, `Usuarios`, `newfact` y `compras` montados, y la URL `http://localhost:8000/app/`.
 
 ## 4. Configurar Windows (una vez)
 
