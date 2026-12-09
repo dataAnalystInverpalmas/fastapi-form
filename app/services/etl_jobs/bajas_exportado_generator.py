@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.core.settings import settings
+from app.services.utils.date_service import get_bogota_now
 from app.services.utils.dbf_reader import normalize_path
 from app.services.etl.helpers import (
     create_date_table,
@@ -16,8 +17,25 @@ from app.services.etl.helpers import (
 )
 
 
+def _to_nullable_int(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    for col in columns:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").round().astype("Int64")
+    return df
+
+
+def _resolve_date_end(configured: str | None) -> str:
+    """Fecha final del calendario: la configurada, o el domingo de la semana actual."""
+    if configured and str(configured).strip():
+        return str(configured).strip()
+    today = pd.Timestamp(get_bogota_now().date())
+    sunday = today + pd.Timedelta(days=6 - today.weekday())
+    return sunday.strftime("%Y-%m-%d")
+
+
 def generate_bajas_exportado_reports() -> str:
-    date_dim = create_date_table(settings.BAJAS_EXPORTADO_DATE_START, settings.BAJAS_EXPORTADO_DATE_END)
+    date_end = _resolve_date_end(settings.BAJAS_EXPORTADO_DATE_END)
+    date_dim = create_date_table(settings.BAJAS_EXPORTADO_DATE_START, date_end)
     date_dim_month = create_month_period_table(date_dim)
     date_dim = date_dim[["año", "mes", "fecha", "semana"]]
 
@@ -112,6 +130,13 @@ def generate_bajas_exportado_reports() -> str:
     df_export["año"] = df_export["periodo"].astype(str).str[:4]
     df_export["mes"] = df_export["periodo"].astype(str).str[4:6]
     df_export["porc_bajas"] = df_export["bajas"] / df_export["expble"]
+
+    # Los conteos y las claves de calendario son enteros: en el DBF vienen como
+    # numéricos (float) y el merge left con date_dim deja NaN, lo que pandas
+    # exporta como "2024.0". Int64 (nullable) los escribe sin decimales y deja
+    # vacías las celdas sin dato.
+    df_jl = _to_nullable_int(df_jl, ["año", "mes", "semana", "ttallos"])
+    df_export = _to_nullable_int(df_export, ["expble", "bajas"])
 
     output_dir = Path(normalize_path(settings.EXCEL_OUTPUT_DIR))
     output_dir.mkdir(parents=True, exist_ok=True)
