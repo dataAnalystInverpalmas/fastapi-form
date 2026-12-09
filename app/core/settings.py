@@ -208,7 +208,8 @@ class Settings(BaseSettings):
 
     # ETL bajas de exportado
     BAJAS_EXPORTADO_DATE_START: str = "2010-01-01"
-    BAJAS_EXPORTADO_DATE_END: str = "2026-11-02"
+    # Vacío = automático: domingo de la semana actual (ver bajas_exportado_generator).
+    BAJAS_EXPORTADO_DATE_END: str = ""
     BAJAS_EXPORTADO_EXPORTADO_PATH: str = r"\\172.10.18.2\produc\basetdinamica\exportado.dbf"
     BAJAS_EXPORTADO_DOCU_DIR: str = r"\\172.10.18.2\produc\ld_bcult"
     BAJAS_EXPORTADO_DOCU_YEAR_START: int = 2010
