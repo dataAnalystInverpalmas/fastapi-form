@@ -150,7 +150,7 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
                 "quipus_vs_proy_matas, y envia por correo el cumplimiento de las ultimas 10 semanas de "
                 "Khipus. Lee la consulta semanal de Curvas Khipus descargada de Tika "
                 "(tika-quipus<AASS>.csv); datos.xlsx es la fuente de la proyeccion que arma despues el "
-                "paso 3 (Subir Proyeccion)."
+                "paso 2 (Subir Proyeccion)."
             ),
             allows_parallel=True,
             timeout_seconds=2400,
@@ -171,9 +171,7 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
             manual_after=[
                 "Del correo de cumplimiento de las ultimas 10 semanas de Khipus, sube el archivo al sistema "
                 "de cultivo por la opcion 'Cumplimiento de proyecciones'.",
-                "Actualiza el Excel para proyectar: genera el plano de siembra resumido desde el sistema de "
-                "cultivo y actualiza las columnas. Cuando los agronomos entreguen la proyeccion hecha, usa el "
-                "boton del Excel que envia los ajustes de proyeccion a la API; despues sigue con el paso 2.",
+                "Sigue con el paso 2 (Subir Proyeccion), o usa 'Ejecutar flujo' para correr los dos seguidos.",
             ],
         ),
         ETLJobDefinition(
@@ -648,12 +646,6 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
             manual_after=[
                 "Del correo 'para Subir a Tika - Ajuste de proyección', importa en Tika > Khipus > Cumplimiento "
                 "de proyecciones los archivos de las DOS fincas (Palermo y Palmas).",
-                "Ya subidos los ajustes, vuelve a Tika > Curvas Khipus, genera otra vez la consulta del mismo "
-                "rango de semanas (hoy 2601 a 2705) y REEMPLAZA tika-quipus<AASS>.csv en la carpeta de Khipus "
-                "(misma convencion AASS del paso 1).",
-                "Vuelve a ejecutar el paso 1 (Quipus vs Proyecciones) para que datos.xlsx quede con la consulta "
-                "recien reemplazada (esta segunda corrida no reenvia el correo de cumplimiento: sale una "
-                "sola vez por semana); solo despues corre el paso 3.",
             ],
         ),
         ETLJobDefinition(
@@ -664,23 +656,22 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
                 "Subir_datos_de_proyecciones.xlsx, con sus dos hojas llenas y listas para subir al sistema de "
                 "cultivo, y la envia por correo. La hoja de proyeccion (tipo/año/semana/finca/flor/bloque/cosecha/"
                 "variedad/tallos) sale de la hoja 'datos' de datos.xlsx (job quipus_vs_proy), solo desde la "
-                "semana siguiente a la actual: tipo es parametro (AJUSTE por defecto, o INICIAL), tallos es quipus-proyección y variedad el codigo de ld_variedades. La hoja de ajustes lleva las filas "
-                "con Factor distinto de 1 o Mueve semanas distinto de 0 de planos_proyeccion.csv (job "
-                "planos_proyeccion)."
+                "semana siguiente a la actual: tipo es parametro (AJUSTE por defecto, o INICIAL), tallos es quipus-proyección y variedad el codigo de ld_variedades. La hoja de ajustes "
+                "(Hoja2) queda vacia."
             ),
             allows_parallel=True,
             timeout_seconds=600,
             runner=generate_planos_proyeccion_hoja1,
             supports_params=True,
             default_params={"tipo": "AJUSTE"},
-            depends_on=["quipus_vs_proy", "planos_proyeccion"],
+            depends_on=["quipus_vs_proy"],
             dependency_group="Producción",
             flow_group="03 - Derivados Semanales",
             manual_before=[
                 "CONFIRMA el parametro Tipo antes de generar: AJUSTE (por defecto) o INICIAL. Es el tipo con el "
                 "que se cargara la proyeccion al sistema de cultivo y el que hay que borrar alli antes de subir.",
-                "Verifica que tika-quipus<AASS>.csv ya fue reemplazado despues de subir los ajustes a Tika y que "
-                "el paso 1 se volvio a ejecutar con ese archivo: la hoja de proyeccion sale de datos.xlsx.",
+                "La hoja de proyeccion sale de datos.xlsx: el paso 1 debe haber corrido con el "
+                "tika-quipus<AASS>.csv de esta semana.",
             ],
             manual_after=[
                 "ANTES DE SUBIR: en el sistema de cultivo borra la proyeccion existente por tipo (el mismo "
@@ -688,7 +679,6 @@ def build_job_catalog() -> dict[str, ETLJobDefinition]:
                 "Subir_Proyeccion.xlsx.",
                 "El archivo trae la proyeccion desde la semana siguiente a la actual; el correo indica la primera "
                 "semana incluida, revisala antes de cargar.",
-                "Ya cargado, genera en el sistema de cultivo la consulta de proyecciones y sigue con el paso 4.",
             ],
         ),
         ETLJobDefinition(

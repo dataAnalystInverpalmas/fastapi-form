@@ -343,6 +343,15 @@ def count_by_status() -> dict[str, int]:
     }
 
 
+def get_run_status(run_id: int) -> str | None:
+    with db_connection() as connection:
+        cursor = connection.cursor()
+        cursor.execute("SELECT status FROM etl_job_runs WHERE run_id = %s", (run_id,))
+        row = cursor.fetchone()
+        cursor.close()
+    return str(row[0]) if row and row[0] is not None else None
+
+
 def count_running_jobs(job_id: str) -> int:
     with db_connection() as connection:
         cursor = connection.cursor()

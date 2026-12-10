@@ -15,20 +15,20 @@ ETL_LOAD_EXTRA_IDS: frozenset[str] = frozenset({
 # operador siga la secuencia sin tener que recordarla. Los pasos manuales
 # intercalados (descargar la consulta de Tika, subir archivos al sistema de
 # cultivo, etc.) viven en manual_before/manual_after de cada job en catalog.py.
+# Cada paso se puede ejecutar suelto o todos en secuencia con "Ejecutar flujo"
+# (POST /api/proyecciones/flow/run, ver runner.start_flow).
+# planos_proyeccion y proyecciones_csv salieron del flujo: siguen en ETL Jobs.
 PROYECCIONES_JOB_ORDER: tuple[str, ...] = (
     "quipus_vs_proy",
-    "planos_proyeccion",
     "planos_proyeccion_hoja1",
-    "proyecciones_csv",
 )
 
 PROYECCIONES_JOB_IDS: frozenset[str] = frozenset(PROYECCIONES_JOB_ORDER)
 
 # De los jobs del flujo, solo estos se quitan del listado principal de ETL
-# Jobs: existen unicamente para proyecciones. quipus_vs_proy y proyecciones_csv
-# se quedan tambien en ETL Jobs porque otros flujos (produccion_picos,
-# comparaciones Tika, etc.) los consumen y los operadores ya los buscan alli.
+# Jobs: existen unicamente para proyecciones. quipus_vs_proy se queda tambien
+# en ETL Jobs porque otros flujos (comparaciones Tika, etc.) lo consumen y los
+# operadores ya lo buscan alli.
 PROYECCIONES_ONLY_JOB_IDS: frozenset[str] = frozenset({
-    "planos_proyeccion",
     "planos_proyeccion_hoja1",
 })

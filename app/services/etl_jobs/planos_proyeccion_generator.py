@@ -25,8 +25,9 @@ distinto de 1 o cuyo Mueve semanas (rev) sea distinto de 0, en columnas
 ID/Factor/Mueve semanas/Vigencia/Bloqueado, y un Excel por finca
 (ajustes_proyeccion_<finca>.xlsx). Ya no se envia correo por finca (la
 tarea esta unificada); solo un correo con los ajustes para cargar a Tika.
-La plantilla Subir_datos_de_proyecciones.xlsx (Hoja1 + Hoja2 llenas) para
-el sistema de cultivo la genera generate_planos_proyeccion_hoja1.
+La plantilla Subir_datos_de_proyecciones.xlsx para el sistema de cultivo
+la genera generate_planos_proyeccion_hoja1 (Hoja1 llena; Hoja2 vacia: ya no
+lee planos_proyeccion.csv).
 
 Las filas cruzadas tambien se replican en MySQL (tabla
 ld_planos_proyeccion), siguiendo el mismo patron que ld_proyecciones: la
@@ -85,14 +86,12 @@ AJUSTES_SQL_COLUMN_MAP = {
 
 # planos_proyeccion envia a Tika los ajustes por finca (TIKA_EMAIL_SUBJECT);
 # planos_proyeccion_hoja1 genera y envia, para el sistema de cultivo, la
-# plantilla Subir_datos_de_proyecciones.xlsx con Hoja1 y Hoja2 llenas
-# (SUBIR_PROYECCION_EMAIL_SUBJECT). Hoja2 usa el mismo filtro de "ajuste"
+# plantilla Subir_datos_de_proyecciones.xlsx con Hoja1 llena y Hoja2 vacia
+# (SUBIR_PROYECCION_EMAIL_SUBJECT). _build_hoja2_export usa el mismo filtro de "ajuste"
 # (Factor!=1 o Mueve semanas!=0) que AJUSTES_*, pero conservando
 # bloque/variedad/cosecha en vez de renombrar a ID/Factor/etc.
 TIKA_EMAIL_SUBJECT = "para Subir a Tika - Ajuste de proyección"
 SUBIR_PROYECCION_EMAIL_SUBJECT = "para Subir al sistema de cultivo - Proyección"
-# Columnas de planos_proyeccion.csv que se leen como texto (ceros a la izquierda).
-PLANOS_CSV_TEXT_COLUMNS = ["finca", "bloque", "variedad", "cosecha", "nvari", "yyww_siembra"]
 HOJA2_COLUMNS = ["finca", "bloque", "variedad", "cosecha", "rev", "amort"]
 TIKA_UPLOAD_URL = "https://inverpalmas-tika.meliusid.app/khipus/projection_adjustments"
 
@@ -531,8 +530,6 @@ def _build_subir_proyeccion_body(
         "<p><strong>Antes de subir el archivo</strong>, en el sistema de cultivo borra la proyección "
         f"existente por tipo (<strong>{tipo}</strong>) y por flor, tanto <strong>CLA</strong> como "
         "<strong>CM0</strong>. Solo entonces carga el Excel adjunto.</p>"
-        "<p>Ya cargado, genera en el sistema de cultivo la consulta de proyecciones y ejecuta el job "
-        "<code>proyecciones_csv</code> (Proyecciones a CSV) para cerrar el ciclo.</p>"
     )
     return body
 
@@ -706,20 +703,6 @@ def generate_planos_proyeccion(debug: bool = False) -> str | tuple[str, dict[str
     return str(output_file)
 
 
-def _load_planos_proyeccion_csv() -> pd.DataFrame:
-    """Lee planos_proyeccion.csv (filas ya cruzadas), escrito por el job
-    planos_proyeccion, para armar la Hoja2 de la plantilla."""
-    csv_path = Path(normalize_path(settings.PLANOS_PROYECCION_OUTPUT_PATH))
-    if not csv_path.exists():
-        raise FileNotFoundError(f"No existe {csv_path}; corre primero el job 'planos_proyeccion'.")
-    df = pd.read_csv(csv_path, dtype={col: str for col in PLANOS_CSV_TEXT_COLUMNS})
-    validate_columns(df, set(HOJA2_COLUMNS), "planos_proyeccion.csv")
-    df["finca"] = normalize_finca_series(df["finca"])
-    df["rev"] = pd.to_numeric(df["rev"], errors="coerce")
-    df["amort"] = pd.to_numeric(df["amort"], errors="coerce")
-    return df
-
-
 def _resolve_hoja1_tipo(value: object) -> str:
     tipo = str(value or HOJA1_TIPO_DEFAULT).strip().upper()
     if tipo not in HOJA1_TIPOS_VALIDOS:
@@ -737,7 +720,9 @@ def generate_planos_proyeccion_hoja1(
     la envia por correo:
 
     - Hoja1: hoja "datos" de datos.xlsx de la semana (job quipus_vs_proy).
-    - Hoja2: filas de ajuste de planos_proyeccion.csv (job planos_proyeccion).
+    - Hoja2: queda vacia (solo encabezados). Antes se llenaba con los ajustes
+      de planos_proyeccion.csv, pero el job planos_proyeccion ya no hace
+      parte del flujo de proyecciones y leer ese CSV traeria ajustes viejos.
 
     params["tipo"] (AJUSTE por defecto, o INICIAL) llena la columna tipo de Hoja1.
     """
@@ -749,7 +734,7 @@ def generate_planos_proyeccion_hoja1(
     df_datos = _load_quipus_excel()
     df_variedad = _load_variedad_codigos()
     df_hoja1 = _build_hoja1_export(df_datos, df_variedad, tipo=tipo)
-    df_hoja2 = _build_hoja2_export(_load_planos_proyeccion_csv())
+    df_hoja2 = pd.DataFrame(columns=HOJA2_COLUMNS)
 
     output_file = Path(normalize_path(settings.PLANOS_PROYECCION_HOJA1_OUTPUT_PATH))
     _fill_subir_proyeccion_workbook(df_hoja1, df_hoja2, template_path, output_file)

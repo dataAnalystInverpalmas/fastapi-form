@@ -280,8 +280,8 @@ class ApiEtlJobsDependenciesTests(unittest.TestCase):
             runner=lambda: "ok",
         )
         proyeccion = ETLJobDefinition(
-            job_id="planos_proyeccion",
-            name="Plano de Proyeccion",
+            job_id="planos_proyeccion_hoja1",
+            name="Subir Proyeccion",
             description="Job real de proyecciones",
             allows_parallel=True,
             timeout_seconds=10,
@@ -294,7 +294,7 @@ class ApiEtlJobsDependenciesTests(unittest.TestCase):
         proyecciones_jobs = api_list_proyecciones_jobs()
 
         self.assertEqual([job["job_id"] for job in etl_jobs], ["tabla_curvas_clavel"])
-        self.assertEqual([job["job_id"] for job in proyecciones_jobs], ["planos_proyeccion"])
+        self.assertEqual([job["job_id"] for job in proyecciones_jobs], ["planos_proyeccion_hoja1"])
 
 
     @patch("app.routes.api.list_jobs_with_state")
@@ -326,11 +326,12 @@ class ApiEtlJobsDependenciesTests(unittest.TestCase):
 
         jobs = api_list_proyecciones_jobs()
 
+        # planos_proyeccion y proyecciones_csv ya no hacen parte del flujo.
         self.assertEqual(
             [job["job_id"] for job in jobs],
-            ["quipus_vs_proy", "planos_proyeccion", "planos_proyeccion_hoja1", "proyecciones_csv"],
+            ["quipus_vs_proy", "planos_proyeccion_hoja1"],
         )
-        self.assertEqual([job["flow_step"] for job in jobs], [1, 2, 3, 4])
+        self.assertEqual([job["flow_step"] for job in jobs], [1, 2])
 
     @patch("app.routes.api.list_jobs_with_state")
     @patch("app.routes.api.list_jobs_from_catalog")
@@ -359,9 +360,10 @@ class ApiEtlJobsDependenciesTests(unittest.TestCase):
 
         etl_ids = {job["job_id"] for job in api_list_etl_jobs()}
 
-        # quipus_vs_proy y proyecciones_csv los consumen otros flujos: siguen
-        # visibles en ETL Jobs aunque tambien esten en el modulo Proyecciones.
-        self.assertEqual(etl_ids, {"quipus_vs_proy", "proyecciones_csv"})
+        # quipus_vs_proy lo consumen otros flujos: sigue visible en ETL Jobs
+        # aunque tambien este en el modulo Proyecciones. planos_proyeccion y
+        # proyecciones_csv salieron del flujo y quedan solo en ETL Jobs.
+        self.assertEqual(etl_ids, {"quipus_vs_proy", "proyecciones_csv", "planos_proyeccion"})
 
     @patch("app.routes.api.list_jobs_with_state")
     @patch("app.routes.api.list_jobs_from_catalog")
@@ -424,7 +426,7 @@ class ApiEtlJobsDependenciesTests(unittest.TestCase):
 
         self.assertEqual(payload["manual_before"], ["Confirma el tipo"])
         self.assertEqual(payload["manual_after"], ["Borra la proyeccion por tipo y flor"])
-        self.assertEqual(payload["flow_step"], 3)
+        self.assertEqual(payload["flow_step"], 2)
 
 
 if __name__ == "__main__":
