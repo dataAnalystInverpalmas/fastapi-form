@@ -19,7 +19,7 @@ from app.services.etl.repository import (
     upsert_last_job_params,
 )
 from app.services.etl.registry import get_job, list_jobs as list_jobs_from_catalog
-from app.services.etl.runner import cancel_job, start_job
+from app.services.etl.runner import cancel_job, start_flow, start_job
 from pydantic import BaseModel
 
 from app.services.etl.constants import (
@@ -37,6 +37,11 @@ router = APIRouter(prefix="/api")
 
 class RunJobRequest(BaseModel):
     params: dict[str, Any] | None = None
+
+
+class RunFlowRequest(BaseModel):
+    # job_id -> params de ese paso; un paso sin entrada usa sus ultimos params/defaults.
+    params_by_job: dict[str, dict[str, Any] | None] | None = None
 
 
 def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
@@ -229,6 +234,32 @@ def api_list_proyecciones_jobs():
         lambda job_id: job_id in PROYECCIONES_JOB_IDS,
         step_order=PROYECCIONES_JOB_ORDER,
     )
+
+
+@router.post("/proyecciones/flow/run")
+def api_run_proyecciones_flow(payload: RunFlowRequest | None = None):
+    """Ejecuta todos los pasos de PROYECCIONES_JOB_ORDER en secuencia: cada
+    paso arranca solo si el anterior termino en 'success'."""
+    raw_by_job = (payload.params_by_job if payload else None) or {}
+    steps: list[tuple[str, dict[str, Any]]] = []
+    try:
+        for job_id in PROYECCIONES_JOB_ORDER:
+            steps.append((job_id, resolve_params_for_run(job_id=job_id, raw_params=raw_by_job.get(job_id))))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    try:
+        run_id = start_flow(steps, triggered_by="api-flow")
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "ok": True,
+        "run_id": run_id,
+        "status": "queued",
+        "steps": [{"job_id": job_id, "params": params} for job_id, params in steps],
+    }
 
 
 @router.get("/etl/flow")

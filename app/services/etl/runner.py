@@ -3,12 +3,15 @@
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 import inspect
+import logging
+import threading
 from typing import Any
 
 from app.core.settings import settings
 from app.services.etl import repository as etl_repository
 from app.services.etl.registry import get_job, list_jobs
 
+logger = logging.getLogger(__name__)
 
 _executor: ThreadPoolExecutor | None = None
 _ACTIVE_FUTURES: dict[int, Any] = {}
@@ -88,6 +91,69 @@ def start_job(
     future = _executor_instance().submit(_run_job, run_id, job_id, params)
     _ACTIVE_FUTURES[run_id] = future
     return run_id
+
+
+def _wait_run(run_id: int) -> str | None:
+    """Espera a que termine la corrida run_id y devuelve su estado final."""
+    future = _ACTIVE_FUTURES.get(run_id)
+    if future is not None:
+        try:
+            future.result()
+        except Exception:  # noqa: BLE001 - _run_job ya registra el error en la corrida
+            pass
+    return etl_repository.get_run_status(run_id)
+
+
+def _continue_flow(first_run_id: int, rest: list[tuple[str, dict[str, Any] | None]], triggered_by: str) -> None:
+    run_id = first_run_id
+    for job_id, params in rest:
+        status = _wait_run(run_id)
+        if status != etl_repository.STATUS_SUCCESS:
+            logger.warning(
+                "Flujo detenido: la corrida %s termino en '%s'; no se ejecuta '%s'.", run_id, status, job_id
+            )
+            return
+        try:
+            run_id = start_job(job_id=job_id, triggered_by=triggered_by, params=params)
+        except Exception:  # noqa: BLE001
+            logger.exception("Flujo detenido: no se pudo iniciar '%s'.", job_id)
+            return
+
+
+def start_flow(
+    steps: list[tuple[str, dict[str, Any] | None]],
+    triggered_by: str = "flow",
+) -> int:
+    """Ejecuta los jobs de `steps` en orden, uno tras otro.
+
+    El primero se encola de inmediato (sus errores, p. ej. 409 por corrida en
+    curso, le llegan al llamador); los demas los lanza un hilo coordinador
+    cuando el anterior termina en 'success'. Si un paso falla o se cancela, el
+    flujo se detiene. El coordinador es un hilo aparte (no un worker del
+    executor) para no ocupar un cupo de ETL_MAX_WORKERS mientras espera.
+    Devuelve el run_id del primer paso.
+    """
+    if not steps:
+        raise ValueError("El flujo no tiene pasos.")
+    for job_id, _ in steps:
+        if get_job(job_id) is None:
+            raise ValueError(f"No existe el job '{job_id}'.")
+
+    first_job_id, first_params = steps[0]
+    first_run_id = start_job(job_id=first_job_id, triggered_by=triggered_by, params=first_params)
+    rest = list(steps[1:])
+    if rest:
+        # Los pasos siguientes guardan sus params ya, para que el modal los
+        # muestre como "ultimos usados" aunque aun no hayan arrancado.
+        for job_id, params in rest:
+            etl_repository.upsert_last_job_params(job_id=job_id, params=params)
+        threading.Thread(
+            target=_continue_flow,
+            args=(first_run_id, rest, triggered_by),
+            name=f"etl-flow-{first_run_id}",
+            daemon=True,
+        ).start()
+    return first_run_id
 
 
 def cancel_job(run_id: int) -> tuple[bool, str]:

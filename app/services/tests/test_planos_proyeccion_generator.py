@@ -7,6 +7,7 @@ import pandas as pd
 
 from app.services.etl_jobs.planos_proyeccion_generator import (
     HOJA1_COLUMNS,
+    HOJA2_COLUMNS,
     SOURCE_COLUMNS,
     _attach_id_lote_siembra,
     _build_ajustes_export,
@@ -515,7 +516,7 @@ class PlanosProyeccionGeneratorTests(unittest.TestCase):
             self.assertEqual(len(df), 4)
             self.assertIn("quipus-proyección", df.columns)
 
-    def test_generate_planos_proyeccion_hoja1_fills_template_hoja1_and_hoja2_and_sends_it(self) -> None:
+    def test_generate_planos_proyeccion_hoja1_fills_hoja1_leaves_hoja2_empty_and_sends_it(self) -> None:
         import tempfile
 
         import openpyxl
@@ -524,6 +525,7 @@ class PlanosProyeccionGeneratorTests(unittest.TestCase):
             excel_path = Path(tmp_dir) / "datos.xlsx"
             self._build_datos_df().to_excel(excel_path, index=False, sheet_name="datos")
 
+            # Aunque exista un planos_proyeccion.csv viejo, Hoja2 no lo usa.
             csv_path = Path(tmp_dir) / "planos_proyeccion.csv"
             self._build_matched().to_csv(csv_path, index=False)
 
@@ -558,7 +560,7 @@ class PlanosProyeccionGeneratorTests(unittest.TestCase):
             self.assertEqual(audit["tipo"], "INICIAL")
             self.assertEqual(audit["datos_rows"], 4)
             self.assertEqual(audit["hoja1_rows"], 2)
-            self.assertEqual(audit["hoja2_rows"], 3)
+            self.assertEqual(audit["hoja2_rows"], 0)
             self.assertTrue(out_path.exists())
 
             mock_send.assert_called_once()
@@ -581,11 +583,9 @@ class PlanosProyeccionGeneratorTests(unittest.TestCase):
             self.assertIsInstance(hoja1_rows[0][5], int)
             self.assertEqual(hoja1_rows[0][7], "9048")
 
+            self.assertEqual([cell.value for cell in wb["Hoja2"][1]], HOJA2_COLUMNS)
             hoja2_rows = list(wb["Hoja2"].iter_rows(min_row=2, values_only=True))
-            self.assertEqual(len(hoja2_rows), 3)
-            self.assertNotIn("999", [row[0] for row in hoja2_rows])
-            self.assertEqual({row[2] for row in hoja2_rows}, {"2149", "2308", "2431"})
-            self.assertTrue(all(isinstance(row[1], int) for row in hoja2_rows))
+            self.assertEqual(hoja2_rows, [])
 
     def test_generate_planos_proyeccion_hoja1_raises_when_template_missing(self) -> None:
         import tempfile
@@ -748,7 +748,8 @@ class PlanosProyeccionGeneratorTests(unittest.TestCase):
         self.assertIn("2639", body)
         self.assertIn("2705", body)
         self.assertIn("semana siguiente a la actual", body)
-        self.assertIn("proyecciones_csv", body)
+        # proyecciones_csv ya no es parte del flujo: el correo no lo pide.
+        self.assertNotIn("proyecciones_csv", body)
 
     def test_subir_proyeccion_body_omits_week_range_when_unknown(self) -> None:
         body = _build_subir_proyeccion_body("Subir_Proyeccion.xlsx", 0, 0, "AJUSTE", None)

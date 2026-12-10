@@ -139,9 +139,9 @@ async function confirmRun() {
   await runJob(job.job_id, payload)
 }
 
-function buildPayload(job) {
+function buildPayload(job, rawParams = modalParams.value) {
   const params = {}
-  for (const [key, rawVal] of Object.entries(modalParams.value)) {
+  for (const [key, rawVal] of Object.entries(rawParams)) {
     const def = PARAM_DEFINITIONS[key]
     if (def?.type === 'checkbox') {
       params[key] = rawVal === true || rawVal === 'true'
@@ -181,6 +181,56 @@ function isActive(job) {
   return job.last_status === 'running' || job.last_status === 'queued' || running.value[job.job_id]
 }
 
+// ── Flujo completo: todos los pasos en orden, cada uno arranca solo si el
+// anterior termino bien (lo coordina el backend en /api/proyecciones/flow/run).
+const flowJobs = computed(() => [...jobs.value]
+  .filter((job) => job.flow_step)
+  .sort((a, b) => a.flow_step - b.flow_step))
+const flowActive = computed(() => flowJobs.value.some((job) => isActive(job)))
+const showFlowModal = ref(false)
+const flowParams = ref({})
+const flowStarting = ref(false)
+
+async function openFlowModal() {
+  const combined = {}
+  await Promise.all(flowJobs.value.map(async (job) => {
+    const defaults = job.default_params || {}
+    let last = {}
+    try {
+      const { data } = await axios.get(`/api/etl/jobs/${job.job_id}/last-params`)
+      last = data.params || {}
+    } catch {
+      last = {}
+    }
+    const values = {}
+    for (const key of Object.keys(defaults)) {
+      values[key] = formatArrayValue(key, last[key] ?? defaults[key])
+    }
+    combined[job.job_id] = values
+  }))
+  flowParams.value = combined
+  showFlowModal.value = true
+}
+
+async function confirmFlow() {
+  const paramsByJob = {}
+  for (const job of flowJobs.value) {
+    paramsByJob[job.job_id] = buildPayload(job, flowParams.value[job.job_id] || {}).params
+  }
+  showFlowModal.value = false
+  flowStarting.value = true
+  try {
+    const { data } = await axios.post('/api/proyecciones/flow/run', { params_by_job: paramsByJob })
+    toast(`Flujo iniciado (run #${data.run_id}). Cada paso arranca cuando el anterior termina bien.`, 'info')
+    pollNow()
+  } catch (err) {
+    const msg = err.response?.data?.detail || 'Error al iniciar el flujo.'
+    toast(msg, 'danger')
+  } finally {
+    flowStarting.value = false
+  }
+}
+
 const cancelling = ref({})
 
 async function cancelRun(job) {
@@ -204,6 +254,15 @@ async function cancelRun(job) {
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <h4 class="mb-0"><i class="fas fa-chart-area me-2"></i>Proyecciones</h4>
       <div class="d-flex gap-2">
+        <button
+          class="btn btn-success btn-sm"
+          :disabled="flowStarting || flowActive || !flowJobs.length"
+          :title="flowActive ? 'Hay un paso del flujo en curso' : 'Ejecuta todos los pasos en orden'"
+          @click="openFlowModal"
+        >
+          <span v-if="flowStarting" class="spinner-border spinner-border-sm me-1"></span>
+          <i v-else class="fas fa-forward me-1"></i>Ejecutar flujo
+        </button>
         <button class="btn btn-outline-secondary btn-sm" @click="pollNow">
           <i class="fas fa-rotate me-1"></i>Actualizar ahora
         </button>
@@ -409,6 +468,77 @@ async function cancelRun(job) {
           <button class="btn btn-outline-secondary" @click="showModal = false">Cancelar</button>
           <button class="btn btn-primary" @click="confirmRun">
             <i class="fas fa-play me-1"></i>Ejecutar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="showFlowModal" class="modal" style="background:rgba(2,6,23,.45)">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Ejecutar flujo de proyecciones</h5>
+          <button type="button" class="btn-close" @click="showFlowModal = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            Se ejecutan los {{ flowJobs.length }} pasos en orden. Cada paso arranca solo cuando el anterior
+            termina bien; si uno falla o se cancela, el flujo se detiene.
+          </p>
+
+          <div v-for="job in flowJobs" :key="job.job_id" class="border rounded p-3 mb-3">
+            <div class="mb-2">
+              <span class="badge text-bg-primary me-2">Paso {{ job.flow_step }}</span>
+              <strong>{{ job.name }}</strong> — <code>{{ job.job_id }}</code>
+            </div>
+
+            <div v-if="(job.manual_before || []).length" class="alert alert-warning py-2 small">
+              <strong>Antes de ejecutar este paso:</strong>
+              <ul class="mb-0 ps-3">
+                <li v-for="(step, i) in job.manual_before" :key="`fb-${job.job_id}-${i}`">{{ step }}</li>
+              </ul>
+            </div>
+
+            <div v-if="Object.keys(job.default_params || {}).length === 0" class="text-muted small">
+              Este paso no requiere parámetros.
+            </div>
+
+            <div v-for="(defVal, key) in job.default_params" :key="key" class="mb-2">
+              <label class="form-label small mb-1">{{ PARAM_DEFINITIONS[key]?.label || key.replace(/_/g, ' ') }}</label>
+              <div v-if="PARAM_DEFINITIONS[key]?.type === 'checkbox'" class="form-check">
+                <input
+                  v-model="flowParams[job.job_id][key]"
+                  type="checkbox"
+                  class="form-check-input"
+                  :id="`flow-${job.job_id}-${key}`"
+                >
+                <label class="form-check-label small" :for="`flow-${job.job_id}-${key}`">
+                  {{ PARAM_DEFINITIONS[key]?.label || 'Enviar correo' }} al finalizar
+                </label>
+              </div>
+              <select
+                v-else-if="PARAM_DEFINITIONS[key]?.type === 'select'"
+                v-model="flowParams[job.job_id][key]"
+                class="form-select form-select-sm"
+              >
+                <option v-for="opt in PARAM_DEFINITIONS[key].options" :key="opt" :value="opt">{{ opt }}</option>
+              </select>
+              <input
+                v-else
+                v-model="flowParams[job.job_id][key]"
+                :type="PARAM_DEFINITIONS[key]?.type || 'text'"
+                class="form-control form-control-sm"
+                autocomplete="off"
+              >
+              <div class="form-text">Defecto: {{ Array.isArray(defVal) ? defVal.join(', ') : defVal }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" @click="showFlowModal = false">Cancelar</button>
+          <button class="btn btn-success" @click="confirmFlow">
+            <i class="fas fa-forward me-1"></i>Ejecutar flujo
           </button>
         </div>
       </div>
