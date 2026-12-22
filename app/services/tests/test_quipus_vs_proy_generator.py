@@ -156,6 +156,43 @@ class QuipusVsProySchemaTests(unittest.TestCase):
         self.assertIn("cantidad", df_quipus.columns)
         self.assertEqual(int(df_quipus["cantidad"].sum()), 150)
 
+    def _load_quipus_cantidades(self, valores: list[str]) -> pd.Series:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pd.DataFrame(
+                [{
+                    "Finca": "001",
+                    "Variedad": "Rosa",
+                    "Color": "Rojo",
+                    "Flor": "CLA",
+                    "Estado": "Sembrada",
+                    "Semana de siembra": 2501,
+                    "Semana de producción": 2510 + i,
+                    "Bloque": "10",
+                    "Edad": 9 + i,
+                    "Proyección khipus": valor,
+                } for i, valor in enumerate(valores)]
+            ).to_csv(os.path.join(tmpdir, "tika-quipus2640.csv"), index=False)
+
+            original_dir = settings.QUIPUS_TIKA_DIR
+            original_prefix = settings.QUIPUS_TIKA_FILE_PREFIX
+            settings.QUIPUS_TIKA_DIR = tmpdir
+            settings.QUIPUS_TIKA_FILE_PREFIX = "tika-quipus"
+            try:
+                df_quipus = _load_quipus_data(2640)
+            finally:
+                settings.QUIPUS_TIKA_DIR = original_dir
+                settings.QUIPUS_TIKA_FILE_PREFIX = original_prefix
+        return df_quipus.sort_values("edad")["cantidad"].reset_index(drop=True)
+
+    def test_load_quipus_data_reads_spanish_number_format(self) -> None:
+        # Tika exporto la semana 2652 con "." de miles y "," decimal.
+        cantidades = self._load_quipus_cantidades(["0", "130,72", "12.345,6", "2500"])
+        self.assertEqual(cantidades.tolist(), [0.0, 130.72, 12345.6, 2500.0])
+
+    def test_load_quipus_data_reads_english_number_format(self) -> None:
+        cantidades = self._load_quipus_cantidades(["0", "130.72", "12,345.6", "2500"])
+        self.assertEqual(cantidades.tolist(), [0.0, 130.72, 12345.6, 2500.0])
+
 
 class QuipusExportTests(unittest.TestCase):
     def _quipus_row(self, variedad: str) -> dict:

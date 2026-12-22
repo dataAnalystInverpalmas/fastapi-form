@@ -46,6 +46,28 @@ def _to_int(series: pd.Series) -> pd.Series:
     return safe_int_series(series).round().astype(int)
 
 
+_COMMA_DECIMAL_PATTERN = re.compile(r",\d{1,2}$|\.\d{3},")
+
+
+def _parse_localized_number(series: pd.Series) -> pd.Series:
+    """Convierte a numero una columna que puede venir en formato ingles o espanol.
+
+    Tika cambia el formato entre exportaciones: unas semanas trae "12345.67"
+    y otras "12.345,67" o "130,72". El formato se decide para toda la columna:
+    si algun valor solo puede leerse con coma decimal (coma seguida de 1-2
+    digitos al final, o ".ddd," ), se toma "." como miles y "," como decimal;
+    si no, "," es separador de miles.
+    """
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce")
+    text = series.astype("string").str.strip().str.replace(" ", "", regex=False)
+    if text.str.contains(_COMMA_DECIMAL_PATTERN, na=False).any():
+        text = text.str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+    else:
+        text = text.str.replace(",", "", regex=False)
+    return pd.to_numeric(text, errors="coerce")
+
+
 def _normalize_text_key(series: pd.Series) -> pd.Series:
     return series.astype(str).str.strip().str.replace(" ", "_", regex=False)
 
@@ -331,7 +353,10 @@ def _load_quipus_data(semana_actual: int) -> pd.DataFrame:
     if not quipus_file.exists():
         raise FileNotFoundError(f"No existe el archivo Quipus semanal: {quipus_file}")
 
-    df_quipus = pd.read_csv(quipus_file, thousands=",", sep=",", low_memory=False)
+    # Se lee todo como texto: el separador de miles/decimal cambia entre
+    # exportaciones de Tika y la cantidad se convierte con _parse_localized_number.
+    # Con thousands="," un "130,72" se leia como 13072 o quedaba NaN y se descartaba.
+    df_quipus = pd.read_csv(quipus_file, sep=",", dtype=str, low_memory=False)
     df_quipus = _normalize_columns(df_quipus)
 
     if "semana_de_siembra" in df_quipus.columns:
@@ -365,7 +390,7 @@ def _load_quipus_data(semana_actual: int) -> pd.DataFrame:
     df_quipus["semana"] = pd.to_numeric(df_quipus["semana"], errors="coerce")
     df_quipus["semana_de_produccion"] = pd.to_numeric(df_quipus["semana_de_produccion"], errors="coerce")
     df_quipus["edad"] = pd.to_numeric(df_quipus["edad"], errors="coerce")
-    df_quipus["cantidad"] = pd.to_numeric(df_quipus["cantidad"], errors="coerce")
+    df_quipus["cantidad"] = _parse_localized_number(df_quipus["cantidad"])
     df_quipus = df_quipus.dropna(
         subset=["semana", "semana_de_produccion", "edad", "cantidad", "bloque", "finca", "variedad"]
     ).copy()
