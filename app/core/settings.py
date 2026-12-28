@@ -319,6 +319,19 @@ class Settings(BaseSettings):
     COMPARE_TIKA_OUTPUT_PATH: str = r"\\172.10.18.2\Usuarios\Hilder\Data\comparar producción.csv"
     COMPARE_TIKA_OUTPUT_EXCEL_PATH: str = r"\\172.10.18.2\Usuarios\Outputs\comparar producción.xlsx"
 
+    # Asignar finca y bloque de programf a las siembras futuras de un modelo Tika
+    ASIGNAR_BLOQUES_TIKA_DIR: str = r"\\172.10.18.2\Usuarios\Hilder\Data\tika"
+    ASIGNAR_BLOQUES_TIKA_MODELO: int = 610
+    ASIGNAR_BLOQUES_TIKA_SEMANA_INICIO: int = 2701
+
+    # Consolidado de presupuesto clavel (modelo Tika) + rosas
+    CONSOLIDAR_PTO_ANIO: int = 2027
+    CONSOLIDAR_PTO_ROSAS_PATH: str = (
+        r"\\172.10.18.2\Usuarios\LMondragon\CULTIVO ROSAS\PRESUPUESTOS\PRESUPUESTOS ANUALES"
+        r"\PRESUPUESTO 2.027\Produccion Rosas 2027.xlsx"
+    )
+    CONSOLIDAR_PTO_OUTPUT_PATH: str = r"\\172.10.18.2\Usuarios\Hilder\Data\Pto 2027v1.xlsx"
+
     # Explicar brecha Real vs Demanda (cascada por escenarios Tika)
     EXPLICAR_BRECHA_TIKA_SEMANA_INICIO: int = 2620
     EXPLICAR_BRECHA_TIKA_SEMANA_FIN: int = 2639

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from app.services.etl_jobs.asignar_bloques_tika_generator import generate_asignar_bloques_tika
 from app.services.etl_jobs.bajas_exportado_generator import generate_bajas_exportado_reports
 from app.services.etl_jobs.balance_masas_generator import generate_balance_masas
 from app.services.etl_jobs.compare_proyecciones_tika_generator import generate_compare_proyecciones_tika_report
 from app.services.etl_jobs.compare_tika_produccion_generator import generate_compare_tika_produccion_report
 from app.services.etl_jobs.comparar_picos_demanda_generator import generate_comparar_picos_demanda_report
+from app.services.etl_jobs.consolidar_pto_generator import generate_consolidar_pto
 from app.services.etl_jobs.desviacion_produccion_generator import generate_desviacion_produccion
 from app.services.etl_jobs.dirigidas_generator import generate_dirigidas_analyzer
 from app.services.etl_jobs.excel_generator import generate_excel_file
@@ -41,6 +43,8 @@ from app.services.etl_jobs.siembras_teo_real_generator import generate_siembras_
 from app.services.etl_jobs.informes_jefes_area_generator import generate_informes_jefes_area
 
 __all__ = [
+    "generate_asignar_bloques_tika",
+    "generate_consolidar_pto",
     "generate_excel_file",
     "generate_bajas_exportado_reports",
     "generate_balance_masas",
