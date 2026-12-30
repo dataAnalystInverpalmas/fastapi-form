@@ -322,6 +322,8 @@ fastapi-form/
 | `productivity_varieties_report` | Reporte de productividad por variedades con `pico` y `ciclo` |
 | `quipus_vs_proy` | Quipus vs proyecciones |
 | `compare_tika_produccion_despachos` | Comparativa Tika / produccion / despachos |
+| `asignar_bloques_tika` | `Pto <año> modelo <modelo>.xlsx`: siembras actuales (`plane`) y futuras (`programf`, estado=1) de un modelo Tika |
+| `consolidar_pto` | Consolidado de presupuesto de clavel (modelo Tika) y rosas |
 | `comparar_picos_demanda` | Picos de produccion vs demanda |
 | `dirigidas_analyzer` | Analisis de dirigidas |
 | `anomalias_lonas` | Deteccion de anomalias en lonas |
